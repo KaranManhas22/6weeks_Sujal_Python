@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../utils/api';
-import { useAuth } from '../context/AuthContext';
-import { Bed, Bath, Maximize, MapPin, Calendar, Check, Send, ChevronLeft, Info, Calculator, Percent } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { useAuth } from '../context/auth';
+import { Bed, Bath, Maximize, MapPin, Calendar, Check, Send, ChevronLeft, Info, Calculator } from 'lucide-react';
 
 const PropertyDetails = () => {
   const { id } = useParams();
@@ -14,6 +13,7 @@ const PropertyDetails = () => {
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactMsg, setContactMsg] = useState('');
+  const [sendingInquiry, setSendingInquiry] = useState(false);
 
   // Mortgage Calculator State
   const [downPaymentPercent, setDownPaymentPercent] = useState(20);
@@ -58,10 +58,18 @@ const PropertyDetails = () => {
     setMonthlyPayment(payment);
   }, [property, downPaymentPercent, interestRate, loanTerm]);
 
-  const handleContactSubmit = (e) => {
+  const handleContactSubmit = async (e) => {
     e.preventDefault();
-    showToast('Message sent to seller! They will get back to you shortly.', 'success');
-    setContactMsg('');
+    setSendingInquiry(true);
+    try {
+      await api.post(`/properties/${id}/inquiries`, { name: contactName, email: contactEmail, message: contactMsg });
+      showToast('Inquiry sent to seller', 'success');
+      setContactMsg('');
+    } catch (error) {
+      showToast(error.response?.data?.message || 'Could not send inquiry', 'error');
+    } finally {
+      setSendingInquiry(false);
+    }
   };
 
   if (loading) {
@@ -275,10 +283,11 @@ const PropertyDetails = () => {
               </div>
               <button
                 type="submit"
+                disabled={sendingInquiry}
                 className="w-full flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 hover:bg-indigo-500 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/10 transition-all cursor-pointer"
               >
                 <Send className="w-4 h-4" />
-                <span>Send Inquiry</span>
+                <span>{sendingInquiry ? 'Sending...' : 'Send Inquiry'}</span>
               </button>
             </form>
           </div>

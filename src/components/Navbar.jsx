@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import { Menu, X, Home, LayoutDashboard, LogOut, LogIn, UserPlus, Building2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 

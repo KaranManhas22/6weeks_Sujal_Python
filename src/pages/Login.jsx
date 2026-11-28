@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import { LogIn, KeyRound, Mail, ArrowRight } from 'lucide-react';
-import { motion } from 'framer-motion';
 
 const Login = () => {
   const { login } = useAuth();

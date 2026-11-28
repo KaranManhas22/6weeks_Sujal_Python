@@ -1,30 +1,32 @@
-import { createContext, useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../utils/api';
-
-const AuthContext = createContext();
+import { AuthContext } from './auth';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
-  };
+  }, []);
 
   useEffect(() => {
     const checkLoggedIn = async () => {
-      const userInfo = localStorage.getItem('userInfo')
-        ? JSON.parse(localStorage.getItem('userInfo'))
-        : null;
+      let userInfo = null;
+      try {
+        userInfo = JSON.parse(localStorage.getItem('userInfo') || 'null');
+      } catch {
+        localStorage.removeItem('userInfo');
+      }
 
       if (userInfo && userInfo.token) {
         try {
           const { data } = await api.get('/auth/profile');
           // Merge token back in
           setUser({ ...data, token: userInfo.token });
-        } catch (error) {
+        } catch {
           console.error('Session expired or invalid token');
           localStorage.removeItem('userInfo');
           setUser(null);
@@ -75,4 +77,3 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-export const useAuth = () => useContext(AuthContext);

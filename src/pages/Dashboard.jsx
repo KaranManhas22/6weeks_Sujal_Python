@@ -1,14 +1,16 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import api from '../utils/api';
-import { Plus, X, Building, DollarSign, Layers, Bed, Bath, Maximize, MapPin, CheckCircle, Clock } from 'lucide-react';
+import { Plus, X, Building, DollarSign, Layers, MapPin, CheckCircle, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const Dashboard = () => {
-  const { user, showToast } = useAuth();
+  const { user, loading: authLoading, showToast } = useAuth();
   const navigate = useNavigate();
   const [properties, setProperties] = useState([]);
+  const [inquiries, setInquiries] = useState([]);
+  const [pendingProperties, setPendingProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
 
@@ -24,7 +26,7 @@ const Dashboard = () => {
   const [bedrooms, setBedrooms] = useState(1);
   const [bathrooms, setBathrooms] = useState(1);
   const [area, setArea] = useState('');
-  const [parkingSpaces, setParkingSpaces] = useState(0);
+  const parkingSpaces = 0;
   const [yearBuilt, setYearBuilt] = useState(new Date().getFullYear());
   const [isFurnished, setIsFurnished] = useState(false);
   const [amenitiesInput, setAmenitiesInput] = useState('');
@@ -32,6 +34,7 @@ const Dashboard = () => {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (authLoading) return;
     // Auth Guard
     if (!user || (user.role !== 'Seller' && user.role !== 'Admin')) {
       showToast('Unauthorized access. Redirected to home.', 'error');
@@ -41,10 +44,14 @@ const Dashboard = () => {
 
     const fetchMyProperties = async () => {
       try {
-        const { data } = await api.get('/properties');
-        // Filter properties by this seller (since mock backend API returns all properties)
-        const myProps = data.properties.filter(p => p.seller === user._id || p.seller?._id === user._id);
-        setProperties(myProps);
+        const [listings, messages, pending] = await Promise.all([
+          api.get('/properties/mine'),
+          api.get('/properties/mine/inquiries'),
+          user.role === 'Admin' ? api.get('/properties/pending') : Promise.resolve({ data: [] }),
+        ]);
+        setProperties(listings.data);
+        setInquiries(messages.data);
+        setPendingProperties(pending.data);
       } catch (error) {
         console.error('Error fetching dashboard properties:', error);
       } finally {
@@ -53,7 +60,18 @@ const Dashboard = () => {
     };
 
     fetchMyProperties();
-  }, [user, navigate]);
+  }, [user, authLoading, navigate, showToast]);
+
+  const approveProperty = async (id) => {
+    try {
+      await api.patch(`/properties/${id}/approve`);
+      setPendingProperties(current => current.filter(item => item._id !== id));
+      setProperties(current => current.map(item => item._id === id ? { ...item, approvalStatus: 'Approved' } : item));
+      showToast('Property approved', 'success');
+    } catch (error) {
+      showToast(error.response?.data?.message || 'Could not approve property', 'error');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -75,7 +93,6 @@ const Dashboard = () => {
         city,
         state,
         zipCode,
-        coordinates: { lat: 34.0522, lng: -118.2437 }, // Defaults
       },
       propertyType,
       bedrooms: Number(bedrooms),
@@ -90,8 +107,8 @@ const Dashboard = () => {
 
     try {
       const { data } = await api.post('/properties', body);
-      showToast('Property listed successfully! Pending Admin approval.', 'success');
-      setProperties([data, ...properties]);
+      showToast(data.approvalStatus === 'Approved' ? 'Property listed successfully!' : 'Property submitted for approval.', 'success');
+      setProperties(current => [data, ...current]);
       
       // Reset Form
       setTitle('');
@@ -201,6 +218,37 @@ const Dashboard = () => {
           </div>
         )}
       </div>
+
+      {user?.role === 'Admin' && (
+        <section className="mt-10">
+          <h2 className="text-xl font-display font-bold text-white mb-4">Pending Approvals</h2>
+          {pendingProperties.length === 0 ? <p className="text-slate-400 text-sm">No properties awaiting approval.</p> : (
+            <div className="space-y-3">
+              {pendingProperties.map(item => (
+                <div key={item._id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+                  <div><div className="font-semibold text-white">{item.title}</div><div className="text-sm text-slate-400">{item.address}, {item.location.city}</div></div>
+                  <button onClick={() => approveProperty(item._id)} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Approve</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className="mt-10">
+        <h2 className="text-xl font-display font-bold text-white mb-4">Buyer Inquiries</h2>
+        {inquiries.length === 0 ? <p className="text-slate-400 text-sm">No inquiries yet.</p> : (
+          <div className="space-y-3">
+            {inquiries.map(item => (
+              <article key={item._id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+                <div className="text-xs font-semibold text-indigo-400 mb-1">{item.propertyTitle || 'Property inquiry'}</div>
+                <div className="font-semibold text-white">{item.name} <a href={`mailto:${item.email}`} className="text-indigo-400 text-sm">{item.email}</a></div>
+                <p className="mt-2 text-sm text-slate-300 whitespace-pre-wrap">{item.message}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* MODAL: ADD PROPERTY */}
       <AnimatePresence>

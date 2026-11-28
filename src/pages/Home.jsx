@@ -28,7 +28,12 @@ const Home = () => {
     setLoading(true);
     try {
       const { data } = await api.get('/properties');
-      setProperties(data.properties);
+      const remainingPages = await Promise.all(
+        Array.from({ length: Math.max(0, data.pages - 1) }, (_, index) =>
+          api.get('/properties', { params: { pageNumber: index + 2 } })
+        )
+      );
+      setProperties([...data.properties, ...remainingPages.flatMap(response => response.data.properties)]);
     } catch (error) {
       console.error('Error fetching properties:', error);
     } finally {
