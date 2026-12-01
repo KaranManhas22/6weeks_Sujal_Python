@@ -20,7 +20,7 @@ jobs:
           password: ${{secrets.PASSWORD}}
 
           script: |
-            cd /home/sujal/6weeks_Sujal_Python
+            cd /home/ubuntu/6weeks_Sujal_Python
             sudo npm i
             sudo npm run build
             pm2 restart Frontend || pm2 start npm --name "Frontend" -- run dev
